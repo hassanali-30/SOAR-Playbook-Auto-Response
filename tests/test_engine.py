@@ -1,6 +1,6 @@
 import sqlite3
 from pathlib import Path
-from soar_engine import AuditStore, Event, SOAREngine, load_json
+from soar_engine import AuditStore, Event, SOAREngine, as_bool, load_json
 
 def make_engine(tmp_path):
     return SOAREngine(load_json(Path(__file__).parents[1] / "playbooks" / "default.json"), AuditStore(tmp_path / "audit.db"))
@@ -47,5 +47,24 @@ def test_action_target_resolves_event_entity(tmp_path):
     try:
         result = engine.process(Event.from_mapping({"event_type": "test", "entity": "host-42"}))[0]
         assert "target=host-42" in result["results"][0]["detail"]
+    finally:
+        engine.audit.close()
+
+
+def test_ambiguous_approval_setting_fails_safe(tmp_path):
+    assert as_bool(None) is True
+    assert as_bool("tru") is True
+    engine = SOAREngine(
+        [{
+            "id": "safe-default",
+            "when": {"event_type": "test"},
+            "requires_approval": "tru",
+            "actions": [{"type": "isolate_host"}],
+        }],
+        AuditStore(tmp_path / "audit.db"),
+    )
+    try:
+        result = engine.process(Event.from_mapping({"event_type": "test"}))[0]
+        assert result["status"] == "pending_approval"
     finally:
         engine.audit.close()

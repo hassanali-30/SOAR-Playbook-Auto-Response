@@ -11,8 +11,15 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 def as_bool(value: Any) -> bool:
-    if isinstance(value, bool): return value
-    return str(value).strip().lower() in {"1", "true", "yes", "y", "on"}
+    """Parse approval settings, defaulting ambiguous values to the safe state."""
+    if isinstance(value, bool):
+        return value
+    normalized = str(value).strip().lower()
+    if normalized in {"1", "true", "yes", "y", "on"}:
+        return True
+    if normalized in {"0", "false", "no", "n", "off"}:
+        return False
+    return True
 
 @dataclass(frozen=True)
 class Event:
