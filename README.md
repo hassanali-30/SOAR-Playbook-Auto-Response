@@ -53,6 +53,11 @@ Playbooks define a matching condition, approval policy, and allowlisted actions:
 
 Supported safe action intents are \`notify\`, \`collect_evidence\`, \`isolate_host\`, \`disable_account\`, and \`block_indicator\`. In this reference implementation, containment actions are simulated or queued only.
 
+Containment intents (\`isolate_host\`, \`disable_account\`, and
+\`block_indicator\`) always require explicit approval, even if a playbook is
+misconfigured with \`requires_approval: false\`. Notification-only playbooks
+may run without approval.
+
 ## Architecture
 
 \`\`\`text

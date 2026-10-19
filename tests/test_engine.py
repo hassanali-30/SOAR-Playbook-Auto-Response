@@ -45,7 +45,10 @@ def test_action_target_resolves_event_entity(tmp_path):
         AuditStore(tmp_path / "audit.db"),
     )
     try:
-        result = engine.process(Event.from_mapping({"event_type": "test", "entity": "host-42"}))[0]
+        result = engine.process(
+            Event.from_mapping({"event_type": "test", "entity": "host-42"}),
+            {"target-resolution"},
+        )[0]
         assert "target=host-42" in result["results"][0]["detail"]
     finally:
         engine.audit.close()
@@ -66,5 +69,26 @@ def test_ambiguous_approval_setting_fails_safe(tmp_path):
     try:
         result = engine.process(Event.from_mapping({"event_type": "test"}))[0]
         assert result["status"] == "pending_approval"
+    finally:
+        engine.audit.close()
+
+
+def test_containment_action_cannot_disable_approval_gate(tmp_path):
+    engine = SOAREngine(
+        [{
+            "id": "unsafe-configuration",
+            "when": {"event_type": "test"},
+            "requires_approval": False,
+            "actions": [{"type": "isolate_host", "target": "event.entity"}],
+        }],
+        AuditStore(tmp_path / "audit.db"),
+    )
+    event = Event.from_mapping({"event_type": "test", "entity": "host-42"})
+    try:
+        pending = engine.process(event)[0]
+        assert pending["status"] == "pending_approval"
+        approved = engine.process(event, {"unsafe-configuration"})[0]
+        assert approved["status"] == "simulated"
+        assert approved["results"][0]["status"] == "simulated"
     finally:
         engine.audit.close()

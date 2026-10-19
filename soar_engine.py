@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
+APPROVAL_REQUIRED_ACTIONS = {"isolate_host", "disable_account", "block_indicator"}
+
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -120,13 +122,22 @@ class SOAREngine:
         return ActionResult(name, "rejected", "unknown action type; no external side effect allowed")
 
     def run(self, event: Event, playbook: dict[str, Any], approved: bool = False) -> dict[str, Any]:
-        requires_approval = as_bool(playbook.get("requires_approval", True))
+        actions = playbook.get("actions", [])
+        has_containment_action = any(
+            isinstance(action, dict)
+            and str(action.get("type", "")).lower() in APPROVAL_REQUIRED_ACTIONS
+            for action in actions
+        )
+        requires_approval = (
+            as_bool(playbook.get("requires_approval", True))
+            or has_containment_action
+        )
         execution_id = str(uuid.uuid4())
         if requires_approval and not approved:
             results = [ActionResult("approval_gate", "pending", "human approval is required before response actions")]
             status = "pending_approval"
         else:
-            results = [self._execute_action(a, event) for a in playbook.get("actions", [])]
+            results = [self._execute_action(a, event) for a in actions]
             if any(result.status == "rejected" for result in results):
                 status = "rejected"
             else:
