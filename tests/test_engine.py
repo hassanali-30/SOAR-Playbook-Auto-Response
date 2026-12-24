@@ -92,3 +92,13 @@ def test_containment_action_cannot_disable_approval_gate(tmp_path):
         assert approved["results"][0]["status"] == "simulated"
     finally:
         engine.audit.close()
+
+
+def test_engine_rejects_unknown_execution_mode(tmp_path):
+    audit = AuditStore(tmp_path / "audit.db")
+    try:
+        import pytest
+        with pytest.raises(ValueError, match="mode must be"):
+            SOAREngine([], audit, mode="live")
+    finally:
+        audit.close()
