@@ -84,6 +84,8 @@ class AuditStore:
 
 class SOAREngine:
     def __init__(self, playbooks: Iterable[dict[str, Any]], audit: AuditStore, mode: str = "dry-run"):
+        if mode not in {"dry-run", "queue"}:
+            raise ValueError("mode must be 'dry-run' or 'queue'")
         self.playbooks, self.audit, self.mode = list(playbooks), audit, mode
 
     @staticmethod
